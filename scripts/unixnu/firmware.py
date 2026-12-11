@@ -39,7 +39,7 @@ def build(ctx, modules, uefi, edk2, target='DEBUG'):
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(src, dst)
         log(f'firmware: staged {rel} into the tree ({sum(1 for p in dst.rglob("*") if p.is_file())} files)')
-    if fw.get('submodules'):
+    if fw.get('submodules') and os.environ.get('K60_SKIP_UEFI_SUBMODULE_UPDATE') != '1':
         # Upstream Mu-Silicium submodules the board needs (Mu_Basecore is provided separately).
         log('firmware: initializing submodules of the Mu-Silicium checkout')
         run(['git', '-C', uefi, 'submodule', 'update', '--init', '--depth', '1', '--', *fw['submodules']])
@@ -55,14 +55,28 @@ def build(ctx, modules, uefi, edk2, target='DEBUG'):
     tools = edk2 / 'BaseTools'
     if not (tools / 'Source/C/bin/GenFw').is_file():
         log('firmware: building BaseTools')
-        run(['make', '-C', tools / 'Source/C', f'-j{ctx.jobs}'], log_file=ctx.logs / 'basetools.log')
+        # BaseTools are host programs: use the host compiler, not the AArch64
+        # cross clang that the kernel step puts first on PATH.
+        host_cc = os.environ.get('UNIXNU_BASETOOLS_CC', '/usr/bin/clang')
+        host_cxx = os.environ.get('UNIXNU_BASETOOLS_CXX', '/usr/bin/clang++')
+        # VfrCompile links -lCommon; build and index the archive first so a
+        # parallel top-level make cannot reach the link before libCommon.a
+        # has a usable archive symbol table.
+        run(['make', '-C', tools / 'Source/C/Common', f'-j{ctx.jobs}',
+             f'CC={host_cc}', f'CXX={host_cxx}'], log_file=ctx.logs / 'basetools-common.log')
+        run(['ranlib', str(tools / 'Source/C/libs/libCommon.a')],
+            log_file=ctx.logs / 'basetools-common.log')
+        # Serial top-level make: the parallel build can link VfrCompile/VolInfo
+        # before the Common archive is complete and leave libCommon.a malformed.
+        run(['make', '-C', tools / 'Source/C', '-j1',
+             f'CC={host_cc}', f'CXX={host_cxx}'], log_file=ctx.logs / 'basetools.log')
     conf = ctx.work / 'edk2-conf'
     conf.mkdir(parents=True, exist_ok=True)
     for name in ('target', 'tools_def', 'build_rule'):
         if not (conf / f'{name}.txt').is_file():
             shutil.copy(tools / 'Conf' / f'{name}.template', conf / f'{name}.txt')
     env = dict(os.environ, WORKSPACE=str(uefi), EDK_TOOLS_PATH=str(tools), CONF_PATH=str(conf), PACKAGES_PATH=packages,
-               PYTHON_COMMAND='python3',
+               PYTHON_COMMAND='python3', CROSS_EXTRA_FLAGS='',
                PATH=os.pathsep.join([str(tools / 'BinWrappers/PosixLike'), str(tools / 'Source/C/bin'), os.environ['PATH']]))
     env.setdefault('CLANG_BIN', clang_bin(ctx.work / 'toolchain'))
     # EDK II embeds the build time; pin it to the commit time so the same sources give the same firmware.
