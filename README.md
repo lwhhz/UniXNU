@@ -1,10 +1,22 @@
 <p align="center">
 
-## 接手 / Handoff
+## 接手 / Handoff（Redmi K60 / mondrian iOS 27）
 
-- [`HANDOFF.md`](HANDOFF.md) —— 本仓库职责与交接入口
-- [移植总方案](https://github.com/Emilelu/UniXNU-mondrian/blob/main/docs/engineering/PORTING-PLAN.md)
-- [工作流](https://github.com/Emilelu/UniXNU-mondrian/blob/main/docs/engineering/WORKFLOW.md)
+本仓库是 K60（`mondrian` / `SM8475`）iOS 27 移植的**框架层**（在 `UniXNU/UniXNU` 与 `Emilelu/UniXNU` 基础上包含 `ios-27.0.1-24A446` profile 的 `display-scale=3` / `display-rotation=0` 及 `DARWIN_BOOT_LINE_MAX=1023` 修改）。
+
+- **总入口 / 完整接手步骤**：[`lwhhz/UniXNU-mondrian`](https://github.com/lwhhz/UniXNU-mondrian)（`main` = 已验证 `nm-v29-wifi27` 基线；`feat/audio-ios27-wip` = 音频 WIP）
+- **移植总方案**：[`PORTING-PLAN.md`](https://github.com/lwhhz/UniXNU-mondrian/blob/main/docs/engineering/PORTING-PLAN.md)
+- **工作流**：[`WORKFLOW.md`](https://github.com/lwhhz/UniXNU-mondrian/blob/main/docs/engineering/WORKFLOW.md)
+- **贡献与致谢**：[`CREDITS.md`](https://github.com/lwhhz/UniXNU-mondrian/blob/main/CREDITS.md)
+
+| 层 | 仓库 | 用法 |
+|---|---|---|
+| 框架（本仓） | [lwhhz/UniXNU](https://github.com/lwhhz/UniXNU)（上游 [UniXNU/UniXNU](https://github.com/UniXNU/UniXNU)） | `git clone --recurse-submodules`，构建时以 `UNIXNU=/path/to/UniXNU` 传入 |
+| 设备（必选） | [lwhhz/UniXNU-mondrian](https://github.com/lwhhz/UniXNU-mondrian) | 主构建入口 `bash scripts/build-ios27-linux.sh` |
+| 固件（打包 `boot.img` 必选） | [lwhhz/uefi-mondrian](https://github.com/lwhhz/uefi-mondrian) | `git clone --recurse-submodules`，以 `UNIXNU_UEFI=/path/to/uefi-mondrian` 传入 |
+| SoC（自动拉取） | [xNekom/UniXNU-sm8475-common](https://github.com/xNekom/UniXNU-sm8475-common)（备用镜像 [lwhhz/UniXNU-sm8475-common](https://github.com/lwhhz/UniXNU-sm8475-common)） | 由设备仓 `feeds.toml` 自动拉取 `20a30fd`，无需手动 clone |
+
+> 仅用 `fastboot boot` 临时引导；**请勿**在任何仓库提交 Apple IPSW / DMG / 私有密钥。原 `Emilelu/UniXNU` 与 `UniXNU/UniXNU` 均保留在上游 fork 关系与致谢中。
 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
